@@ -206,5 +206,17 @@ Speculation::Speculatability SRemOp::getSpeculatability() {
   return Speculation::NotSpeculatable;
 }
 
+//===----------------------------------------------------------------------===//
+// FDivOp
+//===----------------------------------------------------------------------===//
+
+LogicalResult FDivOp::verify() {
+  // Matches the `!fpmath` metadata requirements of the LLVM IR verifier.
+  std::optional<APFloat> accuracy = getFpmath();
+  if (accuracy && (!accuracy->isFiniteNonZero() || accuracy->isNegative()))
+    return emitOpError("expects 'fpmath' to be a positive finite number");
+  return success();
+}
+
 #define GET_OP_CLASSES
 #include "mlir/Dialect/LLVMIR/LLVMArithOps.cpp.inc"

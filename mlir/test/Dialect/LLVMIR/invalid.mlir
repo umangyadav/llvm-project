@@ -64,6 +64,38 @@ func.func @icmp_wrong_string(%arg0 : i32, %arg1 : i16) {
 
 // -----
 
+func.func @fdiv_fpmath_zero(%arg0 : f32) {
+  // expected-error@+1 {{'llvm.fdiv' op expects 'fpmath' to be a positive finite number}}
+  %0 = llvm.fdiv %arg0, %arg0 fpmath(0.0) : f32
+  return
+}
+
+// -----
+
+func.func @fdiv_fpmath_negative(%arg0 : f32) {
+  // expected-error@+1 {{'llvm.fdiv' op expects 'fpmath' to be a positive finite number}}
+  %0 = llvm.fdiv %arg0, %arg0 fpmath(-2.5) : f32
+  return
+}
+
+// -----
+
+func.func @fdiv_fpmath_inf(%arg0 : f32) {
+  // expected-error@+1 {{'llvm.fdiv' op expects 'fpmath' to be a positive finite number}}
+  %0 = llvm.fdiv %arg0, %arg0 fpmath(0x7F800000) : f32
+  return
+}
+
+// -----
+
+func.func @fdiv_fpmath_nan(%arg0 : f32) {
+  // expected-error@+1 {{'llvm.fdiv' op expects 'fpmath' to be a positive finite number}}
+  %0 = llvm.fdiv %arg0, %arg0 fpmath(0x7FC00000) : f32
+  return
+}
+
+// -----
+
 func.func @alloca_missing_input_result_type(%size : i64) {
   // expected-error@+1 {{expected trailing function type with one argument and one result}}
   llvm.alloca %size x i32 : () -> ()

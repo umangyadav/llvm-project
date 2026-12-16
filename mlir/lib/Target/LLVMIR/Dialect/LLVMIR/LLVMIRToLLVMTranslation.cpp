@@ -98,6 +98,7 @@ getSupportedMetadataImpl(llvm::LLVMContext &llvmContext) {
       llvm::LLVMContext::MD_memprof,
       llvm::LLVMContext::MD_callsite,
       llvm::LLVMContext::MD_tbaa_struct,
+      llvm::LLVMContext::MD_fpmath,
       llvmContext.getMDKindID(vecTypeHintMDName),
       llvmContext.getMDKindID(workGroupSizeHintMDName),
       llvmContext.getMDKindID(reqdWorkGroupSizeMDName),
@@ -281,6 +282,21 @@ static LogicalResult setRangeAttr(const llvm::MDNode *node, Operation *op) {
   llvm::ConstantRange range = llvm::getConstantRangeFromMetadata(*node);
   iface.setRange(ConstantRangeAttr::get(op->getContext(), range.getLower(),
                                         range.getUpper()));
+  return success();
+}
+
+/// Imports `!fpmath` metadata as the `fpmath` attribute of `llvm.fdiv`, the
+/// only operation that models it.
+static LogicalResult setFPMathAttr(const llvm::MDNode *node, Operation *op) {
+  auto fdivOp = dyn_cast<FDivOp>(op);
+  if (!fdivOp || node->getNumOperands() != 1)
+    return failure();
+  auto *accuracy =
+      llvm::mdconst::dyn_extract_or_null<llvm::ConstantFP>(node->getOperand(0));
+  if (!accuracy || !accuracy->getType()->isFloatTy())
+    return failure();
+  fdivOp.setFpmathAttr(FloatAttr::get(Float32Type::get(op->getContext()),
+                                      accuracy->getValueAPF()));
   return success();
 }
 
@@ -625,6 +641,8 @@ public:
       return setCallsiteAttr(builder, node, op);
     if (kind == llvm::LLVMContext::MD_tbaa_struct)
       return setTBAAStructAttr(node, op, moduleImport);
+    if (kind == llvm::LLVMContext::MD_fpmath)
+      return setFPMathAttr(node, op);
     llvm::LLVMContext &context = node->getContext();
     if (kind == context.getMDKindID(vecTypeHintMDName))
       return setVecTypeHintAttr(builder, node, op, moduleImport);

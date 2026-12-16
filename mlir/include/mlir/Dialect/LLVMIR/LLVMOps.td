@@ -246,7 +246,56 @@ def LLVM_FCmpOp : LLVM_ArithmeticCmpOp<"fcmp", [
 def LLVM_FAddOp : LLVM_FloatArithmeticOp<"fadd", "FAdd", [Commutative]>;
 def LLVM_FSubOp : LLVM_FloatArithmeticOp<"fsub", "FSub">;
 def LLVM_FMulOp : LLVM_FloatArithmeticOp<"fmul", "FMul", [Commutative]>;
-def LLVM_FDivOp : LLVM_FloatArithmeticOp<"fdiv", "FDiv">;
+def LLVM_FDivOp : LLVM_FloatArithmeticOp<"fdiv", "FDiv"> {
+  let arguments = !con(commonArgs, fmfArg, (ins OptionalAttr<F32Attr>:$fpmath));
+  let assemblyFormat = [{
+    $lhs `,` $rhs (`fastmath` `` $fastmathFlags^)? (`fpmath` `(` $fpmath^ `)`)?
+    attr-dict `:` type($res)
+  }];
+  let description = [{
+    Floating-point division. The optional `fpmath` attribute is the maximum
+    error of the result in ULPs, which is translated to `!fpmath` metadata.
+    It allows the backend to emit a faster, less accurate division. It must
+    be a positive finite number.
+
+    Example:
+    ```mlir
+    // Division with at most 2.5 ULPs of error.
+    %0 = llvm.fdiv %a, %b fpmath(2.5) : f32
+    ```
+  }];
+  string llvmBuilder = [{
+    llvm::MDNode *fpMathTag = nullptr;
+    if (std::optional<llvm::APFloat> accuracy = op.getFpmath())
+      fpMathTag = llvm::MDBuilder(builder.getContext())
+                      .createFPMath(accuracy->convertToFloat());
+    $res = builder.CreateFDiv($lhs, $rhs, /*Name=*/"", fpMathTag);
+  }];
+  // Keep the builders of the other floating-point arithmetic ops, which leave
+  // `fpmath` unset.
+  let builders = [
+    LLVM_OneResultOpBuilder,
+    OpBuilder<(ins "Type":$res, "Value":$lhs, "Value":$rhs,
+                   CArg<"FastmathFlags", "{}">:$fastmathFlags), [{
+      build($_builder, $_state, res, lhs, rhs, fastmathFlags,
+            /*fpmath=*/nullptr);
+    }]>,
+    OpBuilder<(ins "Value":$lhs, "Value":$rhs,
+                   CArg<"FastmathFlags", "{}">:$fastmathFlags), [{
+      build($_builder, $_state, lhs, rhs, fastmathFlags, /*fpmath=*/nullptr);
+    }]>,
+    OpBuilder<(ins "Type":$res, "Value":$lhs, "Value":$rhs,
+                   "FastmathFlagsAttr":$fastmathFlags), [{
+      build($_builder, $_state, res, lhs, rhs, fastmathFlags,
+            /*fpmath=*/nullptr);
+    }]>,
+    OpBuilder<(ins "Value":$lhs, "Value":$rhs,
+                   "FastmathFlagsAttr":$fastmathFlags), [{
+      build($_builder, $_state, lhs, rhs, fastmathFlags, /*fpmath=*/nullptr);
+    }]>
+  ];
+  let hasVerifier = 1;
+}
 def LLVM_FRemOp : LLVM_FloatArithmeticOp<"frem", "FRem">;
 def LLVM_FNegOp : LLVM_UnaryFloatArithmeticOp<
   LLVM_ScalarOrVectorOf<LLVM_AnyFloat>, "fneg", "FNeg">;

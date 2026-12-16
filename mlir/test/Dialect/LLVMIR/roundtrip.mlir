@@ -774,6 +774,17 @@ llvm.func @useInlineAsm(%arg0: i32) {
   llvm.return
 }
 
+// CHECK-LABEL: @fdiv_fpmath
+func.func @fdiv_fpmath(%arg0: f32, %arg1: f32, %arg2: vector<2xf32>) {
+// CHECK: {{.*}} = llvm.fdiv %arg0, %arg1 fpmath(2.500000e+00) : f32
+  %0 = llvm.fdiv %arg0, %arg1 fpmath(2.5) : f32
+// CHECK: {{.*}} = llvm.fdiv %arg0, %arg1 fastmath<arcp> fpmath(1.000000e+00) : f32
+  %1 = llvm.fdiv %arg0, %arg1 fastmath<arcp> fpmath(1.0) : f32
+// CHECK: {{.*}} = llvm.fdiv %arg2, %arg2 fpmath(3.000000e+00) : vector<2xf32>
+  %2 = llvm.fdiv %arg2, %arg2 fpmath(3.0) : vector<2xf32>
+  return
+}
+
 // CHECK-LABEL: @fastmathFlags
 func.func @fastmathFlags(%arg0: f32, %arg1: f32, %arg2: i32, %arg3: vector<2 x f32>, %arg4: vector<2 x f32>) {
 // CHECK: {{.*}} = llvm.fadd %arg0, %arg1 fastmath<fast> : f32

@@ -2380,6 +2380,24 @@ llvm.func @fastmathFlags(%arg0: f32, %arg1 : vector<2xf32>) {
 
 // -----
 
+// CHECK-LABEL: @fdiv_fpmath
+llvm.func @fdiv_fpmath(%arg0: f32, %arg1: vector<2xf32>) {
+// CHECK: fdiv float %{{.*}}, %{{.*}}, !fpmath ![[FPMATH0:[0-9]+]]
+  %0 = llvm.fdiv %arg0, %arg0 fpmath(2.5) : f32
+// CHECK: fdiv arcp float %{{.*}}, %{{.*}}, !fpmath ![[FPMATH1:[0-9]+]]
+  %1 = llvm.fdiv %arg0, %arg0 fastmath<arcp> fpmath(1.0) : f32
+// CHECK: fdiv <2 x float> %{{.*}}, %{{.*}}, !fpmath ![[FPMATH0]]
+  %2 = llvm.fdiv %arg1, %arg1 fpmath(2.5) : vector<2xf32>
+// CHECK: fdiv float %{{.*}}, %{{.*}}{{$}}
+  %3 = llvm.fdiv %arg0, %arg0 : f32
+  llvm.return
+}
+
+// CHECK-DAG: ![[FPMATH0]] = !{float 2.500000e+00}
+// CHECK-DAG: ![[FPMATH1]] = !{float 1.000000e+00}
+
+// -----
+
 // CHECK-LABEL: @switch_empty
 llvm.func @switch_empty(%arg0 : i32) -> i32 {
   // CHECK:      switch i32 %[[SWITCH_arg0:[0-9]+]], label %[[SWITCHDEFAULT_bb1:[0-9]+]] [
